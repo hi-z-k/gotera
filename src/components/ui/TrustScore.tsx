@@ -25,7 +25,7 @@ export function TrustScore({ score, max = 5, reviews, className = "" }: TrustSco
         {Array.from({ length: full }).map((_, i) => (
           <Star key={`f-${i}`} gid={gid} filled />
         ))}
-        {partial === 1 ? <Star key="p" gid={gid} partial /> : null}
+        {partial === 1 ? <Star key="p" gid={gid} filled={false} partial /> : null}
         {Array.from({ length: empty }).map((_, i) => (
           <Star key={`e-${i}`} gid={gid} filled={false} />
         ))}

@@ -113,7 +113,7 @@ async function main() {
     buyers.push(buyer);
   }
 
-  await prisma.user.create({
+  const adminUser = await prisma.user.create({
     data: {
       role: Role.ADMIN,
       nameEn: "Gotera Admin",
@@ -122,6 +122,95 @@ async function main() {
       email: "admin@demo.gotera.et",
       passwordHash,
       verified: true,
+    },
+  });
+
+  const cooperative = await prisma.cooperative.create({
+    data: { name: "Woliso Highland Co-op", region: "Oromia" },
+  });
+
+  await prisma.farmer.updateMany({
+    where: { id: { in: farmers.slice(0, 3).map((f) => f.id) } },
+    data: { cooperativeId: cooperative.id },
+  });
+
+  await prisma.platformSetting.createMany({
+    data: [
+      { key: "commission_rate", value: "0.04" },
+      { key: "site_name", value: "Gotera" },
+    ],
+    skipDuplicates: true,
+  });
+
+  await prisma.harvestPlan.createMany({
+    data: [
+      {
+        farmerId: farmers[0].id,
+        nameEn: "Potato bulk harvest",
+        nameAm: "የድንች መከር",
+        quantityKg: 500,
+        harvestDate: new Date(Date.now() + 21 * 86400000),
+      },
+      {
+        farmerId: farmers[1].id,
+        nameEn: "Tomato cycle",
+        nameAm: "ቲማቲም",
+        quantityKg: 320,
+        harvestDate: new Date(Date.now() + 14 * 86400000),
+      },
+    ],
+  });
+
+  await prisma.procurementTemplate.create({
+    data: {
+      buyerId: buyers[0].id,
+      name: "Weekly hotel greens",
+      lines: {
+        create: [
+          { nameEn: "Tomato", nameAm: "ቲማቲም", targetKg: 50 },
+          { nameEn: "Onion", nameAm: "ሽንኩርት", targetKg: 30 },
+          { nameEn: "Green pepper", nameAm: "ቃሪያ", targetKg: 20 },
+        ],
+      },
+    },
+  });
+
+  const rfq = await prisma.rfq.create({
+    data: {
+      buyerId: buyers[1].id,
+      produceType: "Potatoes",
+      quantityKg: 200,
+      frequency: "weekly",
+      durationDays: 90,
+      deadline: new Date(Date.now() + 10 * 86400000),
+      status: "OPEN",
+    },
+  });
+
+  await prisma.rfqBid.createMany({
+    data: [
+      {
+        rfqId: rfq.id,
+        farmerId: farmers[2].id,
+        pricePerKg: 18,
+        quantityKg: 220,
+        message: "Can supply weekly from Shashemene.",
+      },
+      {
+        rfqId: rfq.id,
+        farmerId: farmers[3].id,
+        pricePerKg: 17.5,
+        quantityKg: 200,
+      },
+    ],
+  });
+
+  await prisma.notification.create({
+    data: {
+      userId: adminUser.id,
+      title: "Verification queue",
+      body: "3 new farmer documents are ready for review.",
+      href: "/admin/verification",
     },
   });
 
@@ -153,7 +242,17 @@ async function main() {
     });
   }
 
-  console.log("Seed complete: 10 farmers, 50 produce, 5 buyers, 1 admin, 1 sample order.");
+  await prisma.invoice.create({
+    data: {
+      orderId: sampleOrder.id,
+      amountETB: sampleOrder.totalAmountETB,
+      pdfUrl: null,
+    },
+  });
+
+  console.log(
+    "Seed complete: 10 farmers, 50 produce, 5 buyers, 1 admin, 1 sample order, RFQ, templates, harvest plans.",
+  );
 }
 
 main()

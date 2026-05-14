@@ -22,50 +22,54 @@ enum OrderStatus {
   CANCELLED
 }
 
-enum RFQStatus {
+enum RfqStatus {
   OPEN
   CLOSED
   AWARDED
 }
 
 model User {
-  id           String    @id @default(cuid())
-  role         Role
-  nameEn       String
-  nameAm       String?
-  phone        String    @unique
-  email        String?   @unique
-  passwordHash String
-  verified     Boolean   @default(false)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  farmer       Farmer?
-  buyer        Buyer?
-  messages     Message[] @relation("SentMessages")
+  id             String         @id @default(cuid())
+  role           Role
+  nameEn         String
+  nameAm         String?
+  phone          String         @unique
+  email          String?        @unique
+  passwordHash   String
+  verified       Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  farmer         Farmer?
+  buyer          Buyer?
+  messages       Message[]      @relation("SentMessages")
+  notifications  Notification[]
+  disputesOpened Dispute[]      @relation("DisputeOpener")
 }
 
 model Farmer {
-  id              String       @id @default(cuid())
-  userId          String       @unique
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String         @id @default(cuid())
+  userId          String         @unique
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   region          String
   woreda          String
   farmSizeSqm     Float
   farmTypes       String[]
   lat             Float
   lng             Float
-  trustScore      Float        @default(0)
+  trustScore      Float          @default(0)
   cooperativeId   String?
-  cooperative     Cooperative? @relation(fields: [cooperativeId], references: [id])
+  cooperative     Cooperative?   @relation(fields: [cooperativeId], references: [id])
   produce         Produce[]
-  orderItems      OrderItem[]  @relation("FarmerOrderItems")
-  rfqBids         RFQBid[]
+  orderItems      OrderItem[]    @relation("FarmerOrderItems")
+  rfqBids         RfqBid[]
+  harvestPlans    HarvestPlan[]
+  favoriteFarmers FavoriteFarmer[] @relation("FarmerFavorites")
 }
 
 model Buyer {
-  id               String   @id @default(cuid())
-  userId           String   @unique
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id               String                  @id @default(cuid())
+  userId           String                  @unique
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   businessName     String
   businessLicense  String?
   contactPerson    String?
@@ -76,7 +80,9 @@ model Buyer {
   deliveryLng      Float?
   procurementFreq  String?
   orders           Order[]
-  rfqs             RFQ[]
+  rfqs             Rfq[]
+  templates        ProcurementTemplate[]
+  favoriteFarmers  FavoriteFarmer[]
 }
 
 model Cooperative {
@@ -87,45 +93,47 @@ model Cooperative {
 }
 
 model Produce {
-  id              String      @id @default(cuid())
-  farmerId        String
-  farmer          Farmer      @relation(fields: [farmerId], references: [id], onDelete: Cascade)
-  nameEn          String
-  nameAm          String
-  category        String
-  quantityKg      Float
-  pricePerKg      Float
-  minOrderKg      Float
-  grade           String
-  harvestDate     DateTime
-  freshnessWindow Int
-  imageUrls       String[]
-  isAvailable     Boolean     @default(true)
-  deliveryOffered Boolean     @default(false)
+  id               String      @id @default(cuid())
+  farmerId         String
+  farmer           Farmer      @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  nameEn           String
+  nameAm           String
+  category         String
+  quantityKg       Float
+  pricePerKg       Float
+  minOrderKg       Float
+  grade            String
+  harvestDate      DateTime
+  freshnessWindow  Int
+  imageUrls        String[]
+  isAvailable      Boolean     @default(true)
+  deliveryOffered  Boolean     @default(false)
   deliveryRadiusKm Float?
-  orderItems      OrderItem[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  orderItems       OrderItem[]
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   @@index([isAvailable, category])
   @@index([farmerId])
 }
 
 model Order {
-  id               String      @id @default(cuid())
+  id               String       @id @default(cuid())
   buyerId          String
-  buyer            Buyer       @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-  status           OrderStatus @default(PENDING)
+  buyer            Buyer        @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  status           OrderStatus  @default(PENDING)
   totalAmountETB   Float
   deliveryAddress  String
   deliveryLat      Float?
   deliveryLng      Float?
   notes            String?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
   items            OrderItem[]
   messages         Message[]
   invoice          Invoice?
+  review           Review?
+  disputes         Dispute[]
 }
 
 model OrderItem {
@@ -144,7 +152,7 @@ model OrderItem {
   @@index([farmerId])
 }
 
-model RFQ {
+model Rfq {
   id           String    @id @default(cuid())
   buyerId      String
   buyer        Buyer     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
@@ -153,15 +161,15 @@ model RFQ {
   frequency    String
   durationDays Int
   deadline     DateTime
-  status       RFQStatus @default(OPEN)
-  bids         RFQBid[]
+  status       RfqStatus @default(OPEN)
+  bids         RfqBid[]
   createdAt    DateTime  @default(now())
 }
 
-model RFQBid {
+model RfqBid {
   id          String   @id @default(cuid())
   rfqId       String
-  rfq         RFQ      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  rfq         Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   farmerId    String
   farmer      Farmer   @relation(fields: [farmerId], references: [id], onDelete: Cascade)
   pricePerKg  Float
@@ -192,4 +200,93 @@ model Invoice {
   pdfUrl      String?
   amountETB   Float
   createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  href      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rating      Int
+  comment     String?
+  reviewerId  String
+  farmerId    String
+  createdAt   DateTime @default(now())
+}
+
+model Dispute {
+  id           String   @id @default(cuid())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  openedById   String
+  openedBy     User     @relation("DisputeOpener", fields: [openedById], references: [id])
+  reason       String
+  status       String   @default("OPEN")
+  resolution   String?
+  createdAt    DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model HarvestPlan {
+  id          String   @id @default(cuid())
+  farmerId    String
+  farmer      Farmer   @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  nameEn      String
+  nameAm      String?
+  quantityKg  Float
+  harvestDate DateTime
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([farmerId])
+}
+
+model ProcurementTemplate {
+  id        String                      @id @default(cuid())
+  buyerId   String
+  buyer     Buyer                       @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  name      String
+  lines     ProcurementTemplateLine[]
+  createdAt DateTime                    @default(now())
+}
+
+model ProcurementTemplateLine {
+  id         String                @id @default(cuid())
+  templateId String
+  template   ProcurementTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  nameEn     String
+  nameAm     String?
+  targetKg   Float
+
+  @@index([templateId])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model FavoriteFarmer {
+  id        String   @id @default(cuid())
+  buyerId   String
+  farmerId  String
+  buyer     Buyer    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  farmer    Farmer   @relation("FarmerFavorites", fields: [farmerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([buyerId, farmerId])
 }
